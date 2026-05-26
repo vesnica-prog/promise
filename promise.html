@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Production SaaS MVP</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial;
+        background: #f4f6fb;
+      }
+
+      /* NAV */
+      .nav {
+        display: flex;
+        justify-content: space-between;
+        padding: 15px;
+        background: white;
+        box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+      }
+
+      /* BUTTON */
+      button {
+        padding: 10px 14px;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+
+      .primary {
+        background: #ff4d88;
+        color: white;
+      }
+
+      /* LAYOUT */
+      .container {
+        padding: 20px;
+      }
+
+      /* CARDS */
+      .card {
+        background: white;
+        padding: 15px;
+        margin: 10px 0;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+      }
+
+      /* INPUT */
+      input {
+        width: 100%;
+        padding: 10px;
+        margin: 5px 0;
+      }
+
+      /* HIDE */
+      .hidden {
+        display: none;
+      }
+
+      .badge {
+        background: #ff4d88;
+        color: white;
+        padding: 3px 8px;
+        border-radius: 20px;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- NAV -->
+    <div class="nav">
+      <div><b>Production SaaS</b> <span class="badge">MVP</span></div>
+      <div>
+        <button onclick="show('market')">Marketplace</button>
+        <button onclick="show('dash')">Dashboard</button>
+        <button onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <!-- AUTH -->
+    <div class="container" id="auth">
+      <h2>Login / Register</h2>
+
+      <input id="email" placeholder="email" />
+      <input id="pass" placeholder="password" />
+
+      <button class="primary" onclick="login()">Login</button>
+      <button onclick="register()">Register</button>
+    </div>
+
+    <!-- MARKETPLACE -->
+    <div class="container hidden" id="market">
+      <h2>Marketplace 🚀</h2>
+
+      <div id="gigs"></div>
+
+      <h3>Create Gig</h3>
+      <input id="title" placeholder="title" />
+      <input id="price" placeholder="price" />
+
+      <button class="primary" onclick="createGig()">Create Gig</button>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="container hidden" id="dash">
+      <h2>Dashboard 📊</h2>
+      <div id="stats"></div>
+    </div>
+
+    <script>
+      /* =========================
+   MOCK DATABASE (REAL SaaS FLOW SIMULATION)
+========================= */
+
+      const db = {
+        users: JSON.parse(localStorage.getItem("users") || "[]"),
+        gigs: JSON.parse(localStorage.getItem("gigs") || "[]"),
+        orders: JSON.parse(localStorage.getItem("orders") || "[]"),
+        session: JSON.parse(localStorage.getItem("session") || "null"),
+      };
+
+      /* =========================
+   API LAYER (like real backend)
+========================= */
+
+      const API = {
+        register(email, pass) {
+          const user = { id: Date.now(), email, pass };
+
+          db.users.push(user);
+          localStorage.setItem("users", JSON.stringify(db.users));
+
+          return user;
+        },
+
+        login(email, pass) {
+          return db.users.find((u) => u.email === email && u.pass === pass);
+        },
+
+        createGig(title, price) {
+          const gig = {
+            id: Date.now(),
+            title,
+            price,
+            seller: db.session.email,
+          };
+
+          db.gigs.push(gig);
+          localStorage.setItem("gigs", JSON.stringify(db.gigs));
+
+          return gig;
+        },
+
+        orderGig(id) {
+          const order = {
+            id: Date.now(),
+            gigId: id,
+            buyer: db.session.email,
+          };
+
+          db.orders.push(order);
+          localStorage.setItem("orders", JSON.stringify(db.orders));
+
+          return order;
+        },
+      };
+
+      /* =========================
+   AUTH
+========================= */
+
+      function register() {
+        const email = emailInput().value;
+        const pass = passInput().value;
+
+        API.register(email, pass);
+
+        alert("Registered");
+      }
+
+      function login() {
+        const email = emailInput().value;
+        const pass = passInput().value;
+
+        const user = API.login(email, pass);
+
+        if (!user) return alert("Invalid login");
+
+        db.session = user;
+        localStorage.setItem("session", JSON.stringify(user));
+
+        boot();
+      }
+
+      function logout() {
+        localStorage.removeItem("session");
+        location.reload();
+      }
+
+      /* =========================
+   GIGS
+========================= */
+
+      function createGig() {
+        API.createGig(
+          document.getElementById("title").value,
+          document.getElementById("price").value,
+        );
+
+        renderGigs();
+      }
+
+      function orderGig(id) {
+        API.orderGig(id);
+        alert("Order placed 🚀");
+      }
+
+      /* =========================
+   RENDER
+========================= */
+
+      function renderGigs() {
+        const wrap = document.getElementById("gigs");
+        wrap.innerHTML = "";
+
+        db.gigs.forEach((g) => {
+          wrap.innerHTML += `
+      <div class="card">
+        <h3>${g.title}</h3>
+        <p>$${g.price}</p>
+        <small>${g.seller}</small>
+        <br><br>
+        <button class="primary" onclick="orderGig(${g.id})">Order</button>
+      </div>
+    `;
+        });
+      }
+
+      function renderDashboard() {
+        const myGigs = db.gigs.filter((g) => g.seller === db.session.email);
+        const myOrders = db.orders.filter((o) => o.buyer === db.session.email);
+
+        document.getElementById("stats").innerHTML = `
+    <div class="card">My Gigs: ${myGigs.length}</div>
+    <div class="card">My Orders: ${myOrders.length}</div>
+  `;
+      }
+
+      /* =========================
+   NAV
+========================= */
+
+      function show(page) {
+        hideAll();
+
+        document.getElementById(page).classList.remove("hidden");
+
+        if (page === "market") renderGigs();
+        if (page === "dash") renderDashboard();
+      }
+
+      function hideAll() {
+        document.getElementById("auth").classList.add("hidden");
+        document.getElementById("market").classList.add("hidden");
+        document.getElementById("dash").classList.add("hidden");
+      }
+
+      /* =========================
+   BOOT STRAP (REAL APP FLOW)
+========================= */
+
+      function boot() {
+        hideAll();
+
+        if (!db.session) {
+          document.getElementById("auth").classList.remove("hidden");
+        } else {
+          document.getElementById("market").classList.remove("hidden");
+          renderGigs();
+        }
+      }
+
+      /* helpers */
+      function emailInput() {
+        return document.getElementById("email");
+      }
+      function passInput() {
+        return document.getElementById("pass");
+      }
+
+      boot();
+    </script>
+  </body>
+</html>
